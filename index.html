@@ -3,31 +3,44 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Music</title>
+<title>Local Music Player</title>
 
 <style>
 body {
     margin: 0;
-    background: #0b0b0c;
     font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display";
+    background: #0b0b0c;
     color: white;
-    display: flex;
-    justify-content: center;
+    overscroll-behavior: none;
+    touch-action: none;
+}
+
+/* центрирование */
+.app {
+    max-width: 420px;
+    margin: 0 auto;
     padding: 20px;
 }
 
-.app {
-    width: 100%;
-    max-width: 420px;
-}
-
+/* плеер */
 .player {
     background: #161618;
-    border-radius: 25px;
-    padding: 20px;
-    box-shadow: 0 20px 50px rgba(0,0,0,0.6);
+    border-radius: 28px;
+    padding: 18px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.6);
+    position: relative;
 }
 
+/* версия */
+.version {
+    position: absolute;
+    top: 10px;
+    right: 15px;
+    font-size: 11px;
+    color: #666;
+}
+
+/* обложка */
 .cover {
     width: 100%;
     aspect-ratio: 1/1;
@@ -37,44 +50,42 @@ body {
     align-items: center;
     justify-content: center;
     color: #888;
-    font-size: 14px;
     margin-bottom: 15px;
-    transition: 0.3s;
 }
 
+/* текст */
 .title {
-    font-size: 22px;
+    font-size: 20px;
     font-weight: 700;
-    margin-bottom: 5px;
 }
-
-.artist {
-    font-size: 13px;
+.subtitle {
+    font-size: 12px;
     color: #aaa;
     margin-bottom: 15px;
 }
 
+/* прогресс */
 .progress {
-    width: 100%;
-    height: 4px;
+    height: 5px;
     background: #2a2a2e;
-    border-radius: 10px;
+    border-radius: 20px;
     overflow: hidden;
     margin-bottom: 15px;
+    touch-action: none;
 }
 
 .progress-bar {
     height: 100%;
     width: 0%;
     background: white;
-    transition: 0.1s linear;
 }
 
+/* кнопки */
 .controls {
     display: flex;
     justify-content: center;
     gap: 25px;
-    margin-bottom: 15px;
+    margin-bottom: 10px;
 }
 
 button {
@@ -82,13 +93,11 @@ button {
     border: none;
     color: white;
     font-size: 20px;
-    opacity: 0.8;
+    opacity: 0.9;
+    -webkit-tap-highlight-color: transparent;
 }
 
-button:active {
-    opacity: 0.4;
-}
-
+/* add */
 .add {
     width: 100%;
     padding: 12px;
@@ -99,16 +108,16 @@ button:active {
     margin-top: 10px;
 }
 
+/* список */
 .list {
-    margin-top: 20px;
+    margin-top: 15px;
 }
 
 .track {
-    padding: 12px;
     background: #1c1c1f;
+    padding: 12px;
     border-radius: 12px;
     margin-bottom: 8px;
-    font-size: 14px;
 }
 </style>
 </head>
@@ -118,13 +127,14 @@ button:active {
 <div class="app">
 
 <div class="player">
+    <div class="version">Local Music Player v3</div>
 
     <div class="cover" id="cover">No Track</div>
 
     <div class="title" id="title">—</div>
-    <div class="artist" id="artist">local music</div>
+    <div class="subtitle">local library</div>
 
-    <div class="progress">
+    <div class="progress" id="progress">
         <div class="progress-bar" id="bar"></div>
     </div>
 
@@ -137,7 +147,6 @@ button:active {
     </div>
 
     <button class="add" onclick="addMusic()">Add music</button>
-
 </div>
 
 <div class="list" id="list"></div>
@@ -151,26 +160,14 @@ let current = -1;
 const audio = document.getElementById("audio");
 const title = document.getElementById("title");
 const bar = document.getElementById("bar");
+const progress = document.getElementById("progress");
 
-function render(){
-    const list = document.getElementById("list");
-    list.innerHTML = "";
-
-    tracks.forEach((t,i)=>{
-        let div = document.createElement("div");
-        div.className = "track";
-        div.innerText = t.name;
-        div.onclick = ()=>load(i);
-        list.appendChild(div);
-    });
-}
-
+/* PLAYBACK */
 function load(i){
     current = i;
     audio.src = tracks[i].url;
     audio.load();
     audio.play();
-
     title.innerText = tracks[i].name;
     document.getElementById("play").innerText = "⏸";
 }
@@ -197,6 +194,7 @@ function prev(){
     load(current);
 }
 
+/* ADD MUSIC FIX */
 function addMusic(){
     const input = document.createElement("input");
     input.type = "file";
@@ -219,11 +217,57 @@ function addMusic(){
     input.click();
 }
 
+/* LIST */
+function render(){
+    const list = document.getElementById("list");
+    list.innerHTML = "";
+
+    tracks.forEach((t,i)=>{
+        let div = document.createElement("div");
+        div.className = "track";
+        div.innerText = t.name;
+        div.onclick = ()=>load(i);
+        list.appendChild(div);
+    });
+}
+
+/* PROGRESS FIX + SEEK */
 audio.addEventListener("timeupdate", ()=>{
     if(audio.duration){
         bar.style.width = (audio.currentTime / audio.duration) * 100 + "%";
     }
 });
+
+progress.addEventListener("click", (e)=>{
+    if(!audio.duration) return;
+
+    const rect = progress.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    audio.currentTime = (x / rect.width) * audio.duration;
+});
+
+/* DRAG SEEK FIX */
+let dragging = false;
+
+progress.addEventListener("touchstart", ()=>dragging = true);
+progress.addEventListener("touchend", ()=>dragging = false);
+
+progress.addEventListener("touchmove", (e)=>{
+    if(!audio.duration) return;
+    const touch = e.touches[0];
+    const rect = progress.getBoundingClientRect();
+
+    const x = touch.clientX - rect.left;
+    audio.currentTime = (x / rect.width) * audio.duration;
+});
+
+/* STOP PAGE SCROLL BUG FIX */
+document.addEventListener("touchmove", (e)=>{
+    if(e.target.closest(".player")){
+        e.preventDefault();
+    }
+}, { passive:false });
+
 </script>
 
 </body>

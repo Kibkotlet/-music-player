@@ -3,79 +3,100 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Music Player</title>
+<title>Music</title>
 
 <style>
 body {
     margin: 0;
-    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", sans-serif;
     background: #0b0b0c;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display";
     color: white;
     display: flex;
     justify-content: center;
-    padding: 25px;
+    padding: 20px;
 }
 
-.container {
+.app {
     width: 100%;
     max-width: 420px;
 }
 
 .player {
-    background: #1a1a1d;
-    border-radius: 20px;
+    background: #161618;
+    border-radius: 25px;
     padding: 20px;
-    box-shadow: 0 15px 40px rgba(0,0,0,0.5);
+    box-shadow: 0 20px 50px rgba(0,0,0,0.6);
 }
 
 .cover {
     width: 100%;
-    height: 200px;
-    border-radius: 15px;
+    aspect-ratio: 1/1;
     background: #2a2a2e;
+    border-radius: 20px;
     display: flex;
     align-items: center;
     justify-content: center;
+    color: #888;
     font-size: 14px;
+    margin-bottom: 15px;
+    transition: 0.3s;
+}
+
+.title {
+    font-size: 22px;
+    font-weight: 700;
+    margin-bottom: 5px;
+}
+
+.artist {
+    font-size: 13px;
     color: #aaa;
     margin-bottom: 15px;
 }
 
-.title {
-    font-size: 20px;
-    font-weight: 700;
-    margin-bottom: 10px;
+.progress {
+    width: 100%;
+    height: 4px;
+    background: #2a2a2e;
+    border-radius: 10px;
+    overflow: hidden;
+    margin-bottom: 15px;
+}
+
+.progress-bar {
+    height: 100%;
+    width: 0%;
+    background: white;
+    transition: 0.1s linear;
 }
 
 .controls {
     display: flex;
-    gap: 10px;
-    margin-top: 15px;
+    justify-content: center;
+    gap: 25px;
+    margin-bottom: 15px;
 }
 
 button {
-    flex: 1;
-    padding: 12px;
-    border-radius: 12px;
+    background: none;
     border: none;
-    background: #2c2c31;
     color: white;
-    font-weight: 600;
+    font-size: 20px;
+    opacity: 0.8;
 }
 
 button:active {
-    transform: scale(0.97);
-    opacity: 0.6;
-}
-
-button:disabled {
-    opacity: 0.3;
+    opacity: 0.4;
 }
 
 .add {
-    margin-top: 15px;
     width: 100%;
-    background: #3a3a40;
+    padding: 12px;
+    border-radius: 12px;
+    background: #2a2a2e;
+    border: none;
+    color: white;
+    margin-top: 10px;
 }
 
 .list {
@@ -83,32 +104,40 @@ button:disabled {
 }
 
 .track {
-    background: #1f1f22;
     padding: 12px;
+    background: #1c1c1f;
     border-radius: 12px;
     margin-bottom: 8px;
-    font-weight: 600;
+    font-size: 14px;
 }
 </style>
 </head>
 
 <body>
 
-<div class="container">
+<div class="app">
 
 <div class="player">
+
     <div class="cover" id="cover">No Track</div>
-    <div class="title" id="title">Select music</div>
+
+    <div class="title" id="title">—</div>
+    <div class="artist" id="artist">local music</div>
+
+    <div class="progress">
+        <div class="progress-bar" id="bar"></div>
+    </div>
 
     <audio id="audio"></audio>
 
     <div class="controls">
-        <button id="prev" onclick="prev()" disabled>⏮</button>
-        <button id="play" onclick="toggle()" disabled>▶</button>
-        <button id="next" onclick="next()" disabled>⏭</button>
+        <button onclick="prev()">⏮</button>
+        <button onclick="toggle()" id="play">▶</button>
+        <button onclick="next()">⏭</button>
     </div>
 
-    <button class="add" onclick="addMusic()">＋ Add Music</button>
+    <button class="add" onclick="addMusic()">Add music</button>
+
 </div>
 
 <div class="list" id="list"></div>
@@ -121,51 +150,12 @@ let current = -1;
 
 const audio = document.getElementById("audio");
 const title = document.getElementById("title");
-
-const playBtn = document.getElementById("play");
-const prevBtn = document.getElementById("prev");
-const nextBtn = document.getElementById("next");
-const list = document.getElementById("list");
-
-function enable(){
-    playBtn.disabled = false;
-    prevBtn.disabled = false;
-    nextBtn.disabled = false;
-}
-
-function load(i){
-    current = i;
-    audio.src = tracks[i].url;
-    title.innerText = tracks[i].name;
-    audio.play();
-    playBtn.innerText = "❚❚";
-    enable();
-}
-
-function toggle(){
-    if(audio.paused){
-        audio.play();
-        playBtn.innerText = "❚❚";
-    } else {
-        audio.pause();
-        playBtn.innerText = "▶";
-    }
-}
-
-function next(){
-    if(current < 0) return;
-    current = (current + 1) % tracks.length;
-    load(current);
-}
-
-function prev(){
-    if(current < 0) return;
-    current = (current - 1 + tracks.length) % tracks.length;
-    load(current);
-}
+const bar = document.getElementById("bar");
 
 function render(){
+    const list = document.getElementById("list");
     list.innerHTML = "";
+
     tracks.forEach((t,i)=>{
         let div = document.createElement("div");
         div.className = "track";
@@ -175,15 +165,44 @@ function render(){
     });
 }
 
+function load(i){
+    current = i;
+    audio.src = tracks[i].url;
+    audio.load();
+    audio.play();
+
+    title.innerText = tracks[i].name;
+    document.getElementById("play").innerText = "⏸";
+}
+
+function toggle(){
+    if(audio.paused){
+        audio.play();
+        document.getElementById("play").innerText = "⏸";
+    } else {
+        audio.pause();
+        document.getElementById("play").innerText = "▶";
+    }
+}
+
+function next(){
+    if(!tracks.length) return;
+    current = (current + 1) % tracks.length;
+    load(current);
+}
+
+function prev(){
+    if(!tracks.length) return;
+    current = (current - 1 + tracks.length) % tracks.length;
+    load(current);
+}
+
 function addMusic(){
     const input = document.createElement("input");
     input.type = "file";
-    input.accept = "audio/*";
-    input.style.display = "none";
+    input.accept = "audio/*,video/*";
 
-    document.body.appendChild(input);
-
-    input.addEventListener("change", (e)=>{
+    input.onchange = (e)=>{
         const file = e.target.files[0];
         if(!file) return;
 
@@ -195,11 +214,16 @@ function addMusic(){
         });
 
         render();
-    });
+    };
 
     input.click();
 }
 
+audio.addEventListener("timeupdate", ()=>{
+    if(audio.duration){
+        bar.style.width = (audio.currentTime / audio.duration) * 100 + "%";
+    }
+});
 </script>
 
 </body>

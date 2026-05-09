@@ -3,147 +3,192 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Local Music Player</title>
+<title>Music Player v4</title>
 
 <style>
 body {
     margin: 0;
     font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display";
-    background: #0b0b0c;
+    background: black;
     color: white;
-    overscroll-behavior: none;
+    overflow: hidden;
     touch-action: none;
 }
 
-/* центрирование */
+/* BACKDROP BLUR */
+.bg {
+    position: fixed;
+    width: 100%;
+    height: 100%;
+    background: radial-gradient(circle at top, #222, #000);
+    filter: blur(40px);
+    transform: scale(1.2);
+    z-index: -1;
+}
+
+/* APP */
 .app {
     max-width: 420px;
     margin: 0 auto;
     padding: 20px;
 }
 
-/* плеер */
+/* PLAYER CARD */
 .player {
-    background: #161618;
+    background: rgba(255,255,255,0.06);
+    backdrop-filter: blur(20px);
     border-radius: 28px;
     padding: 18px;
-    box-shadow: 0 20px 60px rgba(0,0,0,0.6);
     position: relative;
+    box-shadow: 0 20px 80px rgba(0,0,0,0.6);
 }
 
-/* версия */
+/* VERSION */
 .version {
     position: absolute;
     top: 10px;
-    right: 15px;
+    right: 12px;
     font-size: 11px;
-    color: #666;
+    color: #888;
 }
 
-/* обложка */
+/* COVER */
 .cover {
     width: 100%;
     aspect-ratio: 1/1;
-    background: #2a2a2e;
     border-radius: 20px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    color: #888;
+    background: #222;
     margin-bottom: 15px;
+    overflow: hidden;
+    position: relative;
 }
 
-/* текст */
+.cover img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    filter: blur(0px);
+}
+
+/* TEXT */
 .title {
     font-size: 20px;
     font-weight: 700;
 }
+
 .subtitle {
     font-size: 12px;
     color: #aaa;
-    margin-bottom: 15px;
+    margin-bottom: 12px;
 }
 
-/* прогресс */
+/* PROGRESS */
 .progress {
     height: 5px;
-    background: #2a2a2e;
+    background: rgba(255,255,255,0.1);
     border-radius: 20px;
     overflow: hidden;
-    margin-bottom: 15px;
-    touch-action: none;
+    margin-bottom: 12px;
 }
 
-.progress-bar {
+.bar {
     height: 100%;
     width: 0%;
     background: white;
 }
 
-/* кнопки */
+/* CONTROLS */
 .controls {
     display: flex;
     justify-content: center;
-    gap: 25px;
+    gap: 30px;
     margin-bottom: 10px;
 }
 
+/* SVG BUTTONS */
 button {
     background: none;
     border: none;
-    color: white;
-    font-size: 20px;
+    padding: 10px;
     opacity: 0.9;
-    -webkit-tap-highlight-color: transparent;
 }
 
-/* add */
+svg {
+    width: 26px;
+    height: 26px;
+    fill: white;
+}
+
+/* ADD */
 .add {
     width: 100%;
     padding: 12px;
     border-radius: 12px;
-    background: #2a2a2e;
     border: none;
+    background: rgba(255,255,255,0.08);
     color: white;
     margin-top: 10px;
 }
 
-/* список */
+/* LIST */
 .list {
     margin-top: 15px;
+    max-height: 160px;
+    overflow-y: auto;
 }
 
 .track {
-    background: #1c1c1f;
-    padding: 12px;
+    padding: 10px;
+    background: rgba(255,255,255,0.05);
     border-radius: 12px;
-    margin-bottom: 8px;
+    margin-bottom: 6px;
 }
 </style>
 </head>
 
 <body>
 
+<div class="bg"></div>
+
 <div class="app">
 
 <div class="player">
-    <div class="version">Local Music Player v3</div>
+    <div class="version">Music Player v4</div>
 
-    <div class="cover" id="cover">No Track</div>
+    <div class="cover" id="cover"></div>
 
-    <div class="title" id="title">—</div>
+    <div class="title" id="title">No track</div>
     <div class="subtitle">local library</div>
 
     <div class="progress" id="progress">
-        <div class="progress-bar" id="bar"></div>
+        <div class="bar" id="bar"></div>
     </div>
 
     <audio id="audio"></audio>
 
     <div class="controls">
-        <button onclick="prev()">⏮</button>
-        <button onclick="toggle()" id="play">▶</button>
-        <button onclick="next()">⏭</button>
+
+        <!-- PREV -->
+        <button onclick="prev()">
+            <svg viewBox="0 0 24 24">
+                <path d="M6 4v16h2V4H6zm3.5 8l10 8V4l-10 8z"/>
+            </svg>
+        </button>
+
+        <!-- PLAY -->
+        <button onclick="toggle()" id="playBtn">
+            <svg viewBox="0 0 24 24" id="playIcon">
+                <path d="M8 5v14l11-7z"/>
+            </svg>
+        </button>
+
+        <!-- NEXT -->
+        <button onclick="next()">
+            <svg viewBox="0 0 24 24">
+                <path d="M16 4v16h2V4h-2zm-1.5 8l-10 8V4l10 8z"/>
+            </svg>
+        </button>
+
     </div>
 
     <button class="add" onclick="addMusic()">Add music</button>
@@ -154,70 +199,46 @@ button {
 </div>
 
 <script>
+let db;
 let tracks = [];
 let current = -1;
 
 const audio = document.getElementById("audio");
 const title = document.getElementById("title");
 const bar = document.getElementById("bar");
-const progress = document.getElementById("progress");
 
-/* PLAYBACK */
-function load(i){
-    current = i;
-    audio.src = tracks[i].url;
-    audio.load();
-    audio.play();
-    title.innerText = tracks[i].name;
-    document.getElementById("play").innerText = "⏸";
-}
+/* ---------- DB ---------- */
+function initDB(){
+    let req = indexedDB.open("musicDB",1);
 
-function toggle(){
-    if(audio.paused){
-        audio.play();
-        document.getElementById("play").innerText = "⏸";
-    } else {
-        audio.pause();
-        document.getElementById("play").innerText = "▶";
-    }
-}
-
-function next(){
-    if(!tracks.length) return;
-    current = (current + 1) % tracks.length;
-    load(current);
-}
-
-function prev(){
-    if(!tracks.length) return;
-    current = (current - 1 + tracks.length) % tracks.length;
-    load(current);
-}
-
-/* ADD MUSIC FIX */
-function addMusic(){
-    const input = document.createElement("input");
-    input.type = "file";
-    input.accept = "audio/*,video/*";
-
-    input.onchange = (e)=>{
-        const file = e.target.files[0];
-        if(!file) return;
-
-        const url = URL.createObjectURL(file);
-
-        tracks.push({
-            name: file.name.replace(/\.[^/.]+$/, ""),
-            url: url
-        });
-
-        render();
+    req.onupgradeneeded = e=>{
+        let db = e.target.result;
+        db.createObjectStore("tracks",{keyPath:"id",autoIncrement:true});
     };
 
-    input.click();
+    req.onsuccess = e=>{
+        db = e.target.result;
+        loadTracks();
+    };
 }
 
-/* LIST */
+function saveTrack(track){
+    let tx = db.transaction("tracks","readwrite");
+    tx.objectStore("tracks").add(track);
+}
+
+/* ---------- LOAD ---------- */
+function loadTracks(){
+    let tx = db.transaction("tracks","readonly");
+    let req = tx.objectStore("tracks").getAll();
+
+    req.onsuccess = ()=>{
+        tracks = req.result || [];
+        render();
+    };
+}
+
+/* ---------- UI ---------- */
 function render(){
     const list = document.getElementById("list");
     list.innerHTML = "";
@@ -226,48 +247,76 @@ function render(){
         let div = document.createElement("div");
         div.className = "track";
         div.innerText = t.name;
-        div.onclick = ()=>load(i);
+        div.onclick = ()=>play(i);
         list.appendChild(div);
     });
 }
 
-/* PROGRESS FIX + SEEK */
-audio.addEventListener("timeupdate", ()=>{
+/* ---------- PLAY ---------- */
+function play(i){
+    current = i;
+    audio.src = tracks[i].url;
+    audio.play();
+    title.innerText = tracks[i].name;
+}
+
+function toggle(){
+    audio.paused ? audio.play() : audio.pause();
+}
+
+function next(){
+    if(!tracks.length) return;
+    play((current+1)%tracks.length);
+}
+
+function prev(){
+    if(!tracks.length) return;
+    play((current-1+tracks.length)%tracks.length);
+}
+
+/* ---------- ADD ---------- */
+function addMusic(){
+    const input = document.createElement("input");
+    input.type = "file";
+    input.accept = "audio/*,video/*";
+
+    input.onchange = e=>{
+        const file = e.target.files[0];
+        if(!file) return;
+
+        const track = {
+            name: file.name.replace(/\.[^/.]+$/,""),
+            url: URL.createObjectURL(file)
+        };
+
+        saveTrack(track);
+        tracks.push(track);
+        render();
+    };
+
+    input.click();
+}
+
+/* ---------- PROGRESS ---------- */
+audio.addEventListener("timeupdate",()=>{
     if(audio.duration){
-        bar.style.width = (audio.currentTime / audio.duration) * 100 + "%";
+        bar.style.width = (audio.currentTime/audio.duration)*100 + "%";
     }
 });
 
-progress.addEventListener("click", (e)=>{
-    if(!audio.duration) return;
-
-    const rect = progress.getBoundingClientRect();
+document.getElementById("progress").addEventListener("click",(e)=>{
+    const rect = e.target.getBoundingClientRect();
     const x = e.clientX - rect.left;
-    audio.currentTime = (x / rect.width) * audio.duration;
+    audio.currentTime = (x/rect.width)*audio.duration;
 });
 
-/* DRAG SEEK FIX */
-let dragging = false;
+/* STOP PAGE MOVE */
+document.addEventListener("touchmove",(e)=>{
+    if(e.target.closest(".player")) e.preventDefault();
+},{passive:false});
 
-progress.addEventListener("touchstart", ()=>dragging = true);
-progress.addEventListener("touchend", ()=>dragging = false);
-
-progress.addEventListener("touchmove", (e)=>{
-    if(!audio.duration) return;
-    const touch = e.touches[0];
-    const rect = progress.getBoundingClientRect();
-
-    const x = touch.clientX - rect.left;
-    audio.currentTime = (x / rect.width) * audio.duration;
-});
-
-/* STOP PAGE SCROLL BUG FIX */
-document.addEventListener("touchmove", (e)=>{
-    if(e.target.closest(".player")){
-        e.preventDefault();
-    }
-}, { passive:false });
-
+/* INIT */
+initDB();
 </script>
 
 </body>
